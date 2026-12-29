@@ -1,0 +1,1305 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>譫妄護理與定向輔助工具包</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC 與 Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+  <!-- 載入 Lucide 圖示庫 -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 載入 Tone.js 用於極輕柔的提示音效（預設可開關） -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            cream: '#FAF8F5',
+            surface: '#FFFFFF',
+            surfaceSoft: '#F3EFEA',
+            sage: '#6B8E78',
+            sageLight: '#E8F0EB',
+            sageDark: '#4F6E5B',
+            slateBlue: '#5D7B93',
+            slateBlueLight: '#EAF0F5',
+            warmCharcoal: '#2C3539',
+            warmMuted: '#5C676D',
+            borderSoft: '#E2DDD5',
+            warmGold: '#B89763',
+            warmGoldLight: '#F7F1E6',
+          },
+          fontFamily: {
+            sans: ['"Noto Sans TC"', '"Inter"', 'system-ui', 'sans-serif'],
+          },
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 基礎溫和樣式，避免任何刺激性動畫或閃爍 */
+    html {
+      scroll-behavior: smooth;
+    }
+    body {
+      background-color: #FAF8F5;
+      color: #2C3539;
+      font-family: 'Noto Sans TC', 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* 字體大小切換模式 */
+    body.text-size-standard {
+      font-size: 18px;
+    }
+    body.text-size-large {
+      font-size: 22px;
+    }
+    body.text-size-large .scale-heading {
+      font-size: 1.15em;
+    }
+
+    /* 溫和過渡效果 */
+    .gentle-transition {
+      transition: background-color 0.3s ease, border-color 0.3s ease, opacity 0.3s ease, transform 0.25s ease;
+    }
+
+    /* 大按鈕無障礙點擊區域 */
+    .tap-target {
+      min-height: 54px;
+      touch-action: manipulation;
+    }
+
+    /* iPad 與觸控友善 */
+    button {
+      touch-action: manipulation;
+    }
+
+    /* 卡片翻面效果（緩慢柔和） */
+    .memory-card-inner {
+      transition: transform 0.55s ease;
+      transform-style: preserve-3d;
+    }
+    .memory-card.flipped .memory-card-inner,
+    .memory-card.matched .memory-card-inner {
+      transform: rotateY(180deg);
+    }
+    .memory-card-front,
+    .memory-card-back {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .memory-card-back {
+      transform: rotateY(180deg);
+    }
+
+    /* 呼吸提示圓圈（極慢速、低刺激） */
+    @keyframes gentleBreathe {
+      0%, 100% { transform: scale(1); opacity: 0.75; }
+      50% { transform: scale(1.12); opacity: 1; }
+    }
+    .breathe-circle {
+      animation: gentleBreathe 6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="text-size-standard min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-surface/95 border-b border-borderSoft sticky top-0 z-30">
+    <div class="max-w-5xl mx-auto px-4 sm:px-6 py-4 flex flex-col gap-4">
+      <!-- 標題與照顧者設定按鈕 -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl bg-sageLight text-sageDark flex items-center justify-center shrink-0">
+            <i data-lucide="compass" class="w-6 h-6"></i>
+          </div>
+          <div>
+            <h1 class="text-xl sm:text-2xl font-bold text-warmCharcoal tracking-wide scale-heading">
+              譫妄護理與定向輔助工具包
+            </h1>
+            <p class="text-sm text-warmMuted hidden sm:block">安心陪伴・清晰定向・輕鬆互動</p>
+          </div>
+        </div>
+
+        <button
+          id="openSettingsBtn"
+          type="button"
+          class="tap-target px-4 py-2.5 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-borderSoft/50 text-warmCharcoal font-medium flex items-center gap-2 gentle-transition shrink-0"
+          aria-label="開啟照顧者設定"
+        >
+          <i data-lucide="sliders-horizontal" class="w-5 h-5 text-slateBlue"></i>
+          <span class="text-base">照顧者設定</span>
+        </button>
+      </div>
+
+      <!-- 主分頁切換（現實定向板 / 認知互動活動） -->
+      <nav class="flex flex-wrap gap-2" aria-label="主要功能選單">
+        <button
+          id="tabBoard"
+          type="button"
+          onclick="switchMainView('board')"
+          class="tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-sage text-white border border-sage"
+        >
+          <i data-lucide="calendar-clock" class="w-5 h-5"></i>
+          <span>現實定向板</span>
+        </button>
+        <button
+          id="tabGames"
+          type="button"
+          onclick="switchMainView('games')"
+          class="tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-surfaceSoft text-warmCharcoal border border-borderSoft hover:bg-sageLight/60"
+        >
+          <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <span>認知刺激與訓練</span>
+        </button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-5xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+
+    <!-- ==================== 1. 現實定向板 (預設首頁) ==================== -->
+    <section id="viewBoard" class="space-y-6">
+      <!-- 四大核心定向資訊卡片 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-5 sm:gap-6">
+
+        <!-- 時間卡片 -->
+        <div class="bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center gap-2 text-base font-medium text-warmMuted bg-surfaceSoft px-3.5 py-1.5 rounded-full">
+              <i data-lucide="clock" class="w-4 h-4 text-sage"></i>
+              現在時間
+            </span>
+            <span id="periodBadge" class="inline-flex items-center gap-2 text-lg font-bold text-slateBlue bg-slateBlueLight px-4 py-1.5 rounded-full">
+              <span id="periodIcon">🌙</span>
+              <span id="periodText">晚上</span>
+            </span>
+          </div>
+          <div class="my-2">
+            <div id="clockDisplay" class="text-5xl sm:text-6xl font-bold text-warmCharcoal tracking-wider tabular-nums">
+              19:03
+            </div>
+            <p id="periodGreeting" class="text-lg text-warmMuted mt-3">
+              現在是平靜的晚上時段
+            </p>
+          </div>
+        </div>
+
+        <!-- 日期卡片 -->
+        <div class="bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center gap-2 text-base font-medium text-warmMuted bg-surfaceSoft px-3.5 py-1.5 rounded-full">
+              <i data-lucide="calendar" class="w-4 h-4 text-sage"></i>
+              今天日期
+            </span>
+            <span id="weekdayBadge" class="inline-flex items-center text-lg font-bold text-sageDark bg-sageLight px-4 py-1.5 rounded-full">
+              星期二
+            </span>
+          </div>
+          <div class="my-2">
+            <div id="dateYear" class="text-2xl sm:text-3xl font-medium text-warmMuted">
+              2026 年
+            </div>
+            <div id="dateMonthDay" class="text-4xl sm:text-5xl font-bold text-warmCharcoal mt-1 tracking-wide">
+              12 月 29 日
+            </div>
+          </div>
+        </div>
+
+        <!-- 地點卡片 -->
+        <div class="bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center gap-2 text-base font-medium text-warmMuted bg-surfaceSoft px-3.5 py-1.5 rounded-full">
+              <i data-lucide="map-pin" class="w-4 h-4 text-slateBlue"></i>
+              所在位置
+            </span>
+            <button
+              type="button"
+              onclick="openSettingsModal()"
+              class="text-sm font-medium text-slateBlue hover:underline px-2 py-1"
+            >
+              修改位置
+            </button>
+          </div>
+          <div class="my-2">
+            <div id="locationDisplay" class="text-3xl sm:text-4xl font-bold text-warmCharcoal leading-snug">
+              瑪嘉烈醫院荔景大樓4樓南翼
+            </div>
+            <p class="text-base text-warmMuted mt-2">
+              這是一個熟悉且受照顧的地方
+            </p>
+          </div>
+        </div>
+
+        <!-- 天氣卡片 -->
+        <div class="bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft flex flex-col justify-between">
+          <div class="flex items-center justify-between mb-4">
+            <span class="inline-flex items-center gap-2 text-base font-medium text-warmMuted bg-surfaceSoft px-3.5 py-1.5 rounded-full">
+              <i data-lucide="cloud-sun" class="w-4 h-4 text-warmGold"></i>
+              外面天氣
+            </span>
+            <span id="tempDisplay" class="text-xl font-bold text-warmCharcoal bg-warmGoldLight px-4 py-1 rounded-full">
+              19°C
+            </span>
+          </div>
+          <div class="flex items-center gap-5 my-1">
+            <div id="weatherEmoji" class="text-5xl sm:text-6xl select-none" aria-hidden="true">⛅</div>
+            <div>
+              <div id="weatherLabel" class="text-3xl sm:text-4xl font-bold text-warmCharcoal">
+                多雲
+              </div>
+              <p id="weatherNote" class="text-base text-warmMuted mt-1">
+                室內溫度舒適，感覺安心
+              </p>
+            </div>
+          </div>
+          <!-- 簡易天氣快速切換（方便照顧者直接點選） -->
+          <div class="flex flex-wrap gap-2 mt-5 pt-4 border-t border-borderSoft/70">
+            <button type="button" onclick="setWeather('sunny')" class="tap-target flex-1 px-3 py-2 rounded-xl border border-borderSoft bg-cream hover:bg-warmGoldLight text-base font-medium gentle-transition">
+              ☀️ 晴天
+            </button>
+            <button type="button" onclick="setWeather('cloudy')" class="tap-target flex-1 px-3 py-2 rounded-xl border border-borderSoft bg-cream hover:bg-slateBlueLight text-base font-medium gentle-transition">
+              ⛅ 多雲
+            </button>
+            <button type="button" onclick="setWeather('rainy')" class="tap-target flex-1 px-3 py-2 rounded-xl border border-borderSoft bg-cream hover:bg-slateBlueLight text-base font-medium gentle-transition">
+              🌧️ 有雨
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 溫和安撫訊息 -->
+      <div class="bg-sageLight/80 border border-sage/25 rounded-3xl p-6 sm:p-8 text-center">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-full bg-white text-sageDark mb-3">
+          <i data-lucide="heart-handshake" class="w-6 h-6"></i>
+        </div>
+        <p class="text-xl sm:text-2xl font-bold text-warmCharcoal leading-relaxed">
+          您現在很安全，我們在這裡陪伴您。
+        </p>
+        <p class="text-base sm:text-lg text-warmMuted mt-2">
+          不需要著急，慢慢來，有任何需要都可以隨時告訴我們。
+        </p>
+      </div>
+    </section>
+
+    <!-- ==================== 2. 認知刺激與訓練遊戲 ==================== -->
+    <section id="viewGames" class="hidden space-y-6">
+      <!-- 活動選擇選單 -->
+      <div class="bg-surface rounded-3xl p-4 sm:p-5 border border-borderSoft">
+        <p class="text-base text-warmMuted mb-3 px-1">
+          請選擇一項您覺得輕鬆的活動，沒有時間限制，也不會扣分：
+        </p>
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5">
+          <button type="button" data-game="attention" onclick="selectGame('attention')" class="game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-sage text-white border-sage">
+            <span>🌸</span>
+            <span>專注力</span>
+          </button>
+          <button type="button" data-game="scanning" onclick="selectGame('scanning')" class="game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-surfaceSoft text-warmCharcoal border-borderSoft hover:bg-sageLight">
+            <span>🔍</span>
+            <span>視覺搜尋</span>
+          </button>
+          <button type="button" data-game="memory" onclick="selectGame('memory')" class="game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-surfaceSoft text-warmCharcoal border-borderSoft hover:bg-sageLight">
+            <span>🃏</span>
+            <span>工作記憶</span>
+          </button>
+          <button type="button" data-game="recall" onclick="selectGame('recall')" class="game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-surfaceSoft text-warmCharcoal border-borderSoft hover:bg-sageLight">
+            <span>🌿</span>
+            <span>延遲回憶</span>
+          </button>
+          <button type="button" data-game="digit" onclick="selectGame('digit')" class="game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-surfaceSoft text-warmCharcoal border-borderSoft hover:bg-sageLight col-span-2 sm:col-span-1">
+            <span>🔢</span>
+            <span>數字廣度</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 溫和鼓勵回饋區（取代所有 alert / 錯誤提示） -->
+      <div id="gentleFeedbackBanner" class="bg-slateBlueLight border border-slateBlue/25 rounded-2xl px-5 py-4 flex items-center gap-3 text-warmCharcoal">
+        <span class="text-2xl shrink-0" id="feedbackIcon">😊</span>
+        <p id="feedbackText" class="text-lg font-medium">準備好了嗎？慢慢來，我們一起試試看。</p>
+      </div>
+
+      <!-- 遊戲容器 1：專注力 (Attention) -->
+      <div id="game-attention" class="game-panel bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-warmCharcoal">專注力：尋找柔和花朵</h2>
+            <p class="text-base text-warmMuted mt-1">請輕輕點選畫面中的「花朵 🌸」，點選後會換一個新位置。</p>
+          </div>
+          <button type="button" onclick="resetAttentionGame()" class="tap-target px-5 py-2.5 rounded-2xl bg-surfaceSoft hover:bg-borderSoft/60 border border-borderSoft font-medium text-base gentle-transition">
+            重新開始
+          </button>
+        </div>
+
+        <div id="attentionStage" class="grid grid-cols-3 gap-4 sm:gap-5 max-w-md mx-auto py-4">
+          <!-- 由 JS 產生 3x3 柔和圓點與花朵 -->
+        </div>
+
+        <p class="text-center text-base text-warmMuted">
+          目前已完成 <span id="attentionCount" class="font-bold text-sageDark">0</span> 次輕輕點選
+        </p>
+      </div>
+
+      <!-- 遊戲容器 2：視覺搜尋 (Visual Scanning) -->
+      <div id="game-scanning" class="game-panel hidden bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-warmCharcoal">視覺搜尋：找出相同的圖案</h2>
+            <p class="text-base text-warmMuted mt-1">
+              請在下方格子中，找出所有的：
+              <span id="scanTargetBadge" class="inline-flex items-center gap-2 ml-1 px-3.5 py-1 rounded-xl bg-warmGoldLight border border-warmGold/30 font-bold text-warmCharcoal">
+                <span id="scanTargetEmoji" class="text-2xl">🍎</span>
+                <span id="scanTargetName">蘋果</span>
+              </span>
+            </p>
+          </div>
+          <button type="button" onclick="initScanningGame()" class="tap-target px-5 py-2.5 rounded-2xl bg-surfaceSoft hover:bg-borderSoft/60 border border-borderSoft font-medium text-base gentle-transition">
+            換一組圖案
+          </button>
+        </div>
+
+        <div id="scanningGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-3 sm:gap-4 max-w-xl mx-auto">
+          <!-- 由 JS 產生 -->
+        </div>
+
+        <p class="text-center text-base text-warmMuted" id="scanProgressText">
+          慢慢看，找出全部的圖案就可以了。
+        </p>
+      </div>
+
+      <!-- 遊戲容器 3：工作記憶 (Working Memory) -->
+      <div id="game-memory" class="game-panel hidden bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-warmCharcoal">工作記憶：溫和配對卡片</h2>
+            <p class="text-base text-warmMuted mt-1">輕輕翻開兩張卡片，找找看哪兩張是一樣的圖案。</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" onclick="setMemoryGrid('2x2')" id="memBtn2x2" class="tap-target px-4 py-2 rounded-xl border border-sage bg-sage text-white font-medium text-base gentle-transition">
+              2×2（簡單）
+            </button>
+            <button type="button" onclick="setMemoryGrid('3x3')" id="memBtn3x3" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-medium text-base gentle-transition">
+              3×3（適中）
+            </button>
+            <button type="button" onclick="setMemoryGrid('4x4')" id="memBtn4x4" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-medium text-base gentle-transition">
+              4×4（豐富）
+            </button>
+            <button type="button" onclick="initMemoryGame()" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-cream hover:bg-sageLight font-medium text-base gentle-transition">
+              重新洗牌
+            </button>
+          </div>
+        </div>
+
+        <div id="memoryGrid" class="grid grid-cols-2 gap-4 max-w-md mx-auto">
+          <!-- 由 JS 產生卡片 -->
+        </div>
+      </div>
+
+      <!-- 遊戲容器 4：延遲回憶 (Delayed Recall) -->
+      <div id="game-recall" class="game-panel hidden bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-warmCharcoal">延遲回憶：記住三個熟悉物品</h2>
+            <p class="text-base text-warmMuted mt-1">共分成三個輕鬆的小步驟，我們陪您一起慢慢完成。</p>
+          </div>
+          <button type="button" onclick="initRecallGame()" class="tap-target px-5 py-2.5 rounded-2xl bg-surfaceSoft hover:bg-borderSoft/60 border border-borderSoft font-medium text-base gentle-transition">
+            換一組物品
+          </button>
+        </div>
+
+        <!-- 步驟 1：一起看看這 3 個物品 -->
+        <div id="recallStep1" class="space-y-6 text-center">
+          <div class="inline-block px-4 py-1.5 rounded-full bg-sageLight text-sageDark font-bold text-base">
+            步驟 1 / 3：請一起輕聲唸出這三個物品
+          </div>
+          <div id="recallItemsDisplay" class="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+            <!-- JS 填入 -->
+          </div>
+          <button type="button" onclick="goToRecallStep2()" class="tap-target px-8 py-4 rounded-2xl bg-sage hover:bg-sageDark text-white font-bold text-lg gentle-transition">
+            我記住了，進入下一步
+          </button>
+        </div>
+
+        <!-- 步驟 2：放鬆深呼吸 -->
+        <div id="recallStep2" class="hidden space-y-6 text-center py-4">
+          <div class="inline-block px-4 py-1.5 rounded-full bg-slateBlueLight text-slateBlue font-bold text-base">
+            步驟 2 / 3：輕鬆休息一下
+          </div>
+          <div class="flex justify-center py-4">
+            <div class="w-36 h-36 rounded-full bg-sageLight border-2 border-sage/30 flex items-center justify-center breathe-circle">
+              <span class="text-xl font-bold text-sageDark">深呼吸</span>
+            </div>
+          </div>
+          <p class="text-xl text-warmCharcoal font-medium max-w-md mx-auto leading-relaxed">
+            我們一起慢慢吸氣、慢慢吐氣，深呼吸三次，放鬆一下肩膀。
+          </p>
+          <button type="button" onclick="goToRecallStep3()" class="tap-target px-8 py-4 rounded-2xl bg-sage hover:bg-sageDark text-white font-bold text-lg gentle-transition">
+            放鬆好了，來回想看看
+          </button>
+        </div>
+
+        <!-- 步驟 3：回想與提示 -->
+        <div id="recallStep3" class="hidden space-y-6">
+          <div class="text-center space-y-2">
+            <div class="inline-block px-4 py-1.5 rounded-full bg-warmGoldLight text-warmCharcoal font-bold text-base">
+              步驟 3 / 3：剛剛我們一起看過哪三個物品呢？
+            </div>
+            <p class="text-base text-warmMuted">您可以直接說出來，或輕點下方覺得是剛剛看過的圖案。</p>
+          </div>
+
+          <div id="recallChoicesGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-4 max-w-2xl mx-auto">
+            <!-- JS 填入 6 個選項 -->
+          </div>
+
+          <div class="flex flex-wrap items-center justify-center gap-3 pt-2">
+            <button type="button" onclick="showRecallHint()" class="tap-target px-6 py-3 rounded-2xl border border-warmGold bg-warmGoldLight text-warmCharcoal font-bold text-base gentle-transition">
+              給我一點提示
+            </button>
+            <button type="button" onclick="revealRecallAnswers()" class="tap-target px-6 py-3 rounded-2xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-medium text-base gentle-transition">
+              直接看看答案
+            </button>
+          </div>
+          <p id="recallHintBox" class="hidden text-center text-lg text-slateBlue font-medium bg-slateBlueLight rounded-2xl px-4 py-3 max-w-xl mx-auto"></p>
+        </div>
+      </div>
+
+      <!-- 遊戲容器 5：數字廣度 (Digit Span) -->
+      <div id="game-digit" class="game-panel hidden bg-surface rounded-3xl p-6 sm:p-8 border border-borderSoft space-y-6">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 class="text-2xl font-bold text-warmCharcoal">數字廣度：依序輕點數字</h2>
+            <p class="text-base text-warmMuted mt-1">我們會一次顯示一個數字，請照著順序慢慢點回來。</p>
+          </div>
+          <!-- 照顧者/長者自行選擇長度 -->
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="text-base text-warmMuted mr-1">數字長度：</span>
+            <button type="button" onclick="setDigitLength(2)" id="digitLen2" class="tap-target px-4 py-2 rounded-xl border border-sage bg-sage text-white font-bold text-base gentle-transition">2</button>
+            <button type="button" onclick="setDigitLength(3)" id="digitLen3" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition">3</button>
+            <button type="button" onclick="setDigitLength(4)" id="digitLen4" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition">4</button>
+            <button type="button" onclick="setDigitLength(5)" id="digitLen5" class="tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition">5</button>
+          </div>
+        </div>
+
+        <!-- 數字顯示區 -->
+        <div class="bg-cream border border-borderSoft rounded-3xl p-6 text-center max-w-lg mx-auto">
+          <div id="digitStatusText" class="text-base text-warmMuted mb-3">
+            按下「播放數字」，我們就開始囉
+          </div>
+          <div id="digitDisplayBox" class="h-28 flex items-center justify-center text-7xl font-bold text-sageDark tabular-nums">
+            —
+          </div>
+          <div class="flex flex-wrap justify-center gap-3 mt-4">
+            <button type="button" onclick="startNewDigitSequence()" class="tap-target px-6 py-3 rounded-2xl bg-sage hover:bg-sageDark text-white font-bold text-base gentle-transition">
+              換一組新數字
+            </button>
+            <button type="button" onclick="replayDigitSequence()" class="tap-target px-6 py-3 rounded-2xl border border-borderSoft bg-white hover:bg-slateBlueLight text-warmCharcoal font-bold text-base gentle-transition">
+              重新播放
+            </button>
+          </div>
+        </div>
+
+        <!-- 使用者輸入結果顯示 -->
+        <div class="text-center space-y-2">
+          <p class="text-base text-warmMuted">您目前點選的數字：</p>
+          <div id="digitUserInputDisplay" class="min-h-[48px] flex items-center justify-center gap-3 text-3xl font-bold text-warmCharcoal tracking-widest">
+            <span class="text-warmMuted/60 text-lg font-normal">尚未輸入</span>
+          </div>
+        </div>
+
+        <!-- 大型無壓力數字鍵盤 -->
+        <div class="grid grid-cols-3 gap-3 max-w-xs mx-auto">
+          <button type="button" onclick="pressDigitKey(1)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">1</button>
+          <button type="button" onclick="pressDigitKey(2)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">2</button>
+          <button type="button" onclick="pressDigitKey(3)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">3</button>
+          <button type="button" onclick="pressDigitKey(4)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">4</button>
+          <button type="button" onclick="pressDigitKey(5)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">5</button>
+          <button type="button" onclick="pressDigitKey(6)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">6</button>
+          <button type="button" onclick="pressDigitKey(7)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">7</button>
+          <button type="button" onclick="pressDigitKey(8)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">8</button>
+          <button type="button" onclick="pressDigitKey(9)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">9</button>
+          <button type="button" onclick="clearDigitInput()" class="tap-target h-16 rounded-2xl border border-borderSoft bg-cream hover:bg-borderSoft/50 text-base font-bold text-warmMuted gentle-transition">清除</button>
+          <button type="button" onclick="pressDigitKey(0)" class="tap-target h-16 rounded-2xl border border-borderSoft bg-surfaceSoft hover:bg-sageLight text-2xl font-bold text-warmCharcoal gentle-transition">0</button>
+          <button type="button" onclick="checkDigitInput()" class="tap-target h-16 rounded-2xl border border-sage bg-sage hover:bg-sageDark text-base font-bold text-white gentle-transition">完成</button>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- 照顧者設定視窗 (Modal) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-warmCharcoal/35">
+    <div class="bg-surface rounded-3xl border border-borderSoft max-w-lg w-full p-6 sm:p-8 space-y-6 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b border-borderSoft pb-4">
+        <h2 class="text-2xl font-bold text-warmCharcoal flex items-center gap-2">
+          <i data-lucide="sliders-horizontal" class="w-6 h-6 text-slateBlue"></i>
+          照顧者設定
+        </h2>
+        <button type="button" onclick="closeSettingsModal()" class="tap-target w-12 h-12 rounded-2xl bg-surfaceSoft hover:bg-borderSoft flex items-center justify-center" aria-label="關閉設定">
+          <i data-lucide="x" class="w-6 h-6 text-warmCharcoal"></i>
+        </button>
+      </div>
+
+      <!-- 自訂位置 -->
+      <div class="space-y-2">
+        <label for="locationInput" class="block text-base font-bold text-warmCharcoal">
+          目前所在位置
+        </label>
+        <input
+          id="locationInput"
+          type="text"
+          value="瑪嘉烈醫院荔景大樓4樓南翼"
+          class="w-full px-4 py-3.5 rounded-2xl border border-borderSoft bg-cream text-lg text-warmCharcoal focus:outline-none focus:border-sage"
+          placeholder="例如：家中客廳、醫院病房"
+        />
+        <div class="flex flex-wrap gap-2 pt-1">
+          <button type="button" onclick="quickSetLocation('瑪嘉烈醫院荔景大樓4樓南翼')" class="px-3 py-1.5 rounded-xl bg-surfaceSoft text-sm text-warmCharcoal hover:bg-sageLight">瑪嘉烈醫院荔景大樓4樓南翼</button>
+          <button type="button" onclick="quickSetLocation('家中客廳')" class="px-3 py-1.5 rounded-xl bg-surfaceSoft text-sm text-warmCharcoal hover:bg-sageLight">家中客廳</button>
+          <button type="button" onclick="quickSetLocation('安老院舍房間')" class="px-3 py-1.5 rounded-xl bg-surfaceSoft text-sm text-warmCharcoal hover:bg-sageLight">安老院舍房間</button>
+        </div>
+      </div>
+
+      <!-- 天氣與溫度 -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div class="space-y-2">
+          <label for="weatherSelect" class="block text-base font-bold text-warmCharcoal">天氣狀態</label>
+          <select id="weatherSelect" class="w-full px-4 py-3.5 rounded-2xl border border-borderSoft bg-cream text-lg text-warmCharcoal focus:outline-none focus:border-sage">
+            <option value="sunny">☀️ 晴天</option>
+            <option value="cloudy" selected>⛅ 多雲</option>
+            <option value="rainy">🌧️ 有雨</option>
+          </select>
+        </div>
+        <div class="space-y-2">
+          <label for="tempInput" class="block text-base font-bold text-warmCharcoal">氣溫（°C）</label>
+          <input id="tempInput" type="number" value="19" min="0" max="45" class="w-full px-4 py-3.5 rounded-2xl border border-borderSoft bg-cream text-lg text-warmCharcoal focus:outline-none focus:border-sage" />
+        </div>
+      </div>
+
+      <!-- 文字大小切換 -->
+      <div class="space-y-2">
+        <span class="block text-base font-bold text-warmCharcoal">畫面文字大小</span>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" id="fontBtnStandard" onclick="setFontSize('standard')" class="tap-target rounded-2xl border border-sage bg-sage text-white font-bold text-base gentle-transition">
+            標準字體
+          </button>
+          <button type="button" id="fontBtnLarge" onclick="setFontSize('large')" class="tap-target rounded-2xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition">
+            特大字體
+          </button>
+        </div>
+      </div>
+
+      <!-- 溫和提示音開關 -->
+      <div class="flex items-center justify-between bg-cream border border-borderSoft rounded-2xl p-4">
+        <div>
+          <p class="font-bold text-warmCharcoal text-base">溫和點選音效</p>
+          <p class="text-sm text-warmMuted">輕柔的單音提示，無刺耳聲響</p>
+        </div>
+        <button
+          id="soundToggleBtn"
+          type="button"
+          onclick="toggleSound()"
+          class="tap-target px-5 py-2 rounded-xl font-bold text-base bg-surfaceSoft border border-borderSoft text-warmMuted gentle-transition"
+        >
+          已關閉
+        </button>
+      </div>
+
+      <!-- 儲存按鈕 -->
+      <div class="pt-2">
+        <button type="button" onclick="saveSettings()" class="tap-target w-full py-4 rounded-2xl bg-sage hover:bg-sageDark text-white font-bold text-lg gentle-transition">
+          儲存設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 頁尾 -->
+  <footer class="py-6 text-center text-sm text-warmMuted border-t border-borderSoft/70 mt-8">
+    譫妄護理與定向輔助工具包・專為溫和陪伴與安心定向設計
+  </footer>
+
+  <script>
+    // 初始化狀態
+    const state = {
+      location: '瑪嘉烈醫院荔景大樓4樓南翼',
+      weather: 'cloudy',
+      temp: 19,
+      fontSize: 'standard',
+      soundEnabled: false,
+      currentGame: 'attention',
+      // 專注力
+      attentionCount: 0,
+      attentionFlowerIndex: 4,
+      // 視覺搜尋
+      scanTarget: null,
+      scanItems: [],
+      scanFoundIndices: new Set(),
+      // 工作記憶
+      memoryGridSize: '2x2',
+      memoryPairCount: 2,
+      memoryCards: [],
+      memoryFlipped: [],
+      memoryMatchedPairs: 0,
+      memoryBusy: false,
+      // 延遲回憶
+      recallSet: [],
+      recallOptions: [],
+      recallSelected: new Set(),
+      // 數字廣度
+      digitLength: 2,
+      digitSequence: [],
+      digitUserInput: [],
+      isPlayingDigits: false,
+      digitPlayTimer: null,
+    };
+
+    const WEATHER_MAP = {
+      sunny: { emoji: '☀️', label: '晴天', note: '外面有溫和陽光，心情放鬆' },
+      cloudy: { emoji: '⛅', label: '多雲', note: '室內溫度舒適，感覺安心' },
+      rainy: { emoji: '🌧️', label: '有雨', note: '外面在下雨，室內非常乾爽安全' },
+    };
+
+    // 極輕柔的 Tone.js 音效（只在開啟時播放）
+    function playGentleTone(note = 'C4') {
+      if (!state.soundEnabled || typeof Tone === 'undefined') return;
+      try {
+        const synth = new Tone.Synth({
+          oscillator: { type: 'sine' },
+          envelope: { attack: 0.04, decay: 0.25, sustain: 0.05, release: 0.5 }
+        }).toDestination();
+        synth.volume.value = -16;
+        synth.triggerAttackRelease(note, '8n');
+      } catch (e) {
+        // 靜默處理音訊例外
+      }
+    }
+
+    // 溫和鼓勵提示橫幅
+    function setFeedback(text, icon = '😊') {
+      document.getElementById('feedbackText').textContent = text;
+      document.getElementById('feedbackIcon').textContent = icon;
+    }
+
+    // ==================== 時間與日期更新 ====================
+    function updateClockAndDate() {
+      const now = new Date();
+      const hours = now.getHours();
+      const minutes = String(now.getMinutes()).padStart(2, '0');
+      const displayHours = String(hours).padStart(2, '0');
+
+      document.getElementById('clockDisplay').textContent = `${displayHours}:${minutes}`;
+
+      let periodText = '早上';
+      let periodIcon = '🌅';
+      let greeting = '早安，現在是平靜的早上時段';
+      if (hours >= 12 && hours < 18) {
+        periodText = '下午';
+        periodIcon = '☀️';
+        greeting = '午安，現在是溫暖的下午時段';
+      } else if (hours >= 18 || hours < 5) {
+        periodText = '晚上';
+        periodIcon = '🌙';
+        greeting = '現在是平靜的晚上時段，可以慢慢休息';
+      }
+
+      document.getElementById('periodText').textContent = periodText;
+      document.getElementById('periodIcon').textContent = periodIcon;
+      document.getElementById('periodGreeting').textContent = greeting;
+
+      const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+      document.getElementById('dateYear').textContent = `${now.getFullYear()} 年`;
+      document.getElementById('dateMonthDay').textContent = `${now.getMonth() + 1} 月 ${now.getDate()} 日`;
+      document.getElementById('weekdayBadge').textContent = weekdays[now.getDay()];
+    }
+
+    // ==================== 天氣與主視圖切換 ====================
+    function setWeather(type) {
+      if (!WEATHER_MAP[type]) return;
+      state.weather = type;
+      const w = WEATHER_MAP[type];
+      document.getElementById('weatherEmoji').textContent = w.emoji;
+      document.getElementById('weatherLabel').textContent = w.label;
+      document.getElementById('weatherNote').textContent = w.note;
+      document.getElementById('weatherSelect').value = type;
+      playGentleTone('E4');
+    }
+
+    function switchMainView(view) {
+      const board = document.getElementById('viewBoard');
+      const games = document.getElementById('viewGames');
+      const tabBoard = document.getElementById('tabBoard');
+      const tabGames = document.getElementById('tabGames');
+
+      if (view === 'board') {
+        board.classList.remove('hidden');
+        games.classList.add('hidden');
+        tabBoard.className = 'tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-sage text-white border border-sage';
+        tabGames.className = 'tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-surfaceSoft text-warmCharcoal border border-borderSoft hover:bg-sageLight/60';
+      } else {
+        board.classList.add('hidden');
+        games.classList.remove('hidden');
+        tabGames.className = 'tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-sage text-white border border-sage';
+        tabBoard.className = 'tap-target flex-1 min-w-[160px] px-5 py-3 rounded-2xl font-bold flex items-center justify-center gap-2.5 gentle-transition bg-surfaceSoft text-warmCharcoal border border-borderSoft hover:bg-sageLight/60';
+      }
+      playGentleTone('D4');
+    }
+
+    function selectGame(gameKey) {
+      state.currentGame = gameKey;
+      document.querySelectorAll('.game-panel').forEach(el => el.classList.add('hidden'));
+      document.getElementById(`game-${gameKey}`).classList.remove('hidden');
+
+      document.querySelectorAll('.game-nav-btn').forEach(btn => {
+        if (btn.dataset.game === gameKey) {
+          btn.className = 'game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-sage text-white border-sage';
+        } else {
+          btn.className = 'game-nav-btn tap-target px-3 py-3 rounded-2xl border font-bold text-base flex flex-col items-center justify-center gap-1 gentle-transition bg-surfaceSoft text-warmCharcoal border-borderSoft hover:bg-sageLight';
+        }
+      });
+
+      const msgs = {
+        attention: '慢慢看，輕輕點選「花朵 🌸」就可以了。',
+        scanning: '不著急，把一樣的圖案找出來。',
+        memory: '輕輕翻開兩張卡片，找找一樣的圖案。',
+        recall: '我們一起記住三個熟悉的日常物品。',
+        digit: '準備好後按播放，再照順序點回來。',
+      };
+      setFeedback(msgs[gameKey], '🌿');
+      playGentleTone('E4');
+    }
+
+    // ==================== 1. 專注力 (Attention) ====================
+    function renderAttentionStage() {
+      const stage = document.getElementById('attentionStage');
+      stage.innerHTML = '';
+      for (let i = 0; i < 9; i++) {
+        const isFlower = i === state.attentionFlowerIndex;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = isFlower
+          ? 'aspect-square rounded-3xl bg-warmGoldLight border-2 border-warmGold/40 flex items-center justify-center text-5xl sm:text-6xl gentle-transition hover:scale-105'
+          : 'aspect-square rounded-3xl bg-cream border border-borderSoft flex items-center justify-center text-3xl text-borderSoft gentle-transition';
+        btn.textContent = isFlower ? '🌸' : '•';
+        btn.setAttribute('aria-label', isFlower ? '花朵' : '圓點');
+        btn.onclick = () => {
+          if (isFlower) {
+            state.attentionCount += 1;
+            document.getElementById('attentionCount').textContent = state.attentionCount;
+            let nextIdx = state.attentionFlowerIndex;
+            while (nextIdx === state.attentionFlowerIndex) {
+              nextIdx = Math.floor(Math.random() * 9);
+            }
+            state.attentionFlowerIndex = nextIdx;
+            setFeedback('做得很好！我們再找找下一朵花。', '🌸');
+            playGentleTone('G4');
+            renderAttentionStage();
+          } else {
+            setFeedback('我們再看看，花朵在另一個柔和的格子裡喔。', '😊');
+          }
+        };
+        stage.appendChild(btn);
+      }
+    }
+
+    function resetAttentionGame() {
+      state.attentionCount = 0;
+      document.getElementById('attentionCount').textContent = '0';
+      state.attentionFlowerIndex = 4;
+      renderAttentionStage();
+      setFeedback('重新開始了，慢慢來，不著急。', '🌿');
+    }
+
+    // ==================== 2. 視覺搜尋 (Visual Scanning) ====================
+    const SCAN_POOL = [
+      { emoji: '🍎', name: '蘋果' },
+      { emoji: '🍵', name: '茶杯' },
+      { emoji: '☀️', name: '太陽' },
+      { emoji: '🍃', name: '樹葉' },
+    ];
+
+    function initScanningGame() {
+      const target = SCAN_POOL[Math.floor(Math.random() * SCAN_POOL.length)];
+      state.scanTarget = target;
+      state.scanFoundIndices = new Set();
+
+      document.getElementById('scanTargetEmoji').textContent = target.emoji;
+      document.getElementById('scanTargetName').textContent = target.name;
+
+      const others = SCAN_POOL.filter(x => x.name !== target.name);
+      const items = [];
+      // 放入 4 個目標 + 8 個其他圖案（共 12 格）
+      for (let i = 0; i < 4; i++) items.push(target);
+      for (let i = 0; i < 8; i++) items.push(others[i % others.length]);
+      // 洗牌
+      for (let i = items.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [items[i], items[j]] = [items[j], items[i]];
+      }
+      state.scanItems = items;
+      renderScanningGrid();
+      document.getElementById('scanProgressText').textContent = `已經找到 0 / 4 個「${target.name}」`;
+    }
+
+    function renderScanningGrid() {
+      const grid = document.getElementById('scanningGrid');
+      grid.innerHTML = '';
+      state.scanItems.forEach((item, idx) => {
+        const found = state.scanFoundIndices.has(idx);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = found
+          ? 'aspect-square rounded-3xl bg-sageLight border-2 border-sage flex flex-col items-center justify-center gap-1 gentle-transition'
+          : 'aspect-square rounded-3xl bg-cream border border-borderSoft hover:bg-surfaceSoft flex flex-col items-center justify-center gap-1 gentle-transition';
+        btn.innerHTML = `<span class="text-4xl sm:text-5xl">${item.emoji}</span><span class="text-sm text-warmMuted font-medium">${item.name}</span>`;
+        btn.onclick = () => {
+          if (found) return;
+          if (item.name === state.scanTarget.name) {
+            state.scanFoundIndices.add(idx);
+            const count = state.scanFoundIndices.size;
+            document.getElementById('scanProgressText').textContent = `已經找到 ${count} / 4 個「${state.scanTarget.name}」`;
+            playGentleTone('G4');
+            if (count === 4) {
+              setFeedback(`做得很好！您把所有的「${state.scanTarget.name}」都找到了。`, '✨');
+            } else {
+              setFeedback('找得真準確，慢慢看還有沒有喔。', '😊');
+            }
+            renderScanningGrid();
+          } else {
+            setFeedback(`這是${item.name}，我們再看看「${state.scanTarget.name} ${state.scanTarget.emoji}」在哪裡。`, '🌼');
+          }
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    // ==================== 3. 工作記憶 (Working Memory) ====================
+    const MEMORY_POOL = [
+      { emoji: '🌸', name: '花朵' },
+      { emoji: '🐦', name: '小鳥' },
+      { emoji: '⛰️', name: '高山' },
+      { emoji: '🌙', name: '月亮' },
+      { emoji: '🍵', name: '茶杯' },
+      { emoji: '🍎', name: '蘋果' },
+      { emoji: '☀️', name: '太陽' },
+      { emoji: '🍃', name: '樹葉' },
+    ];
+
+    function setMemoryGrid(gridSize) {
+      state.memoryGridSize = gridSize;
+      const activeClass = 'tap-target px-4 py-2 rounded-xl border border-sage bg-sage text-white font-medium text-base gentle-transition';
+      const inactiveClass = 'tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-medium text-base gentle-transition';
+      document.getElementById('memBtn2x2').className = gridSize === '2x2' ? activeClass : inactiveClass;
+      document.getElementById('memBtn3x3').className = gridSize === '3x3' ? activeClass : inactiveClass;
+      document.getElementById('memBtn4x4').className = gridSize === '4x4' ? activeClass : inactiveClass;
+      initMemoryGame();
+    }
+
+    function initMemoryGame() {
+      let pairCount = 2;
+      if (state.memoryGridSize === '3x3') pairCount = 4;
+      if (state.memoryGridSize === '4x4') pairCount = 8;
+      state.memoryPairCount = pairCount;
+
+      const selected = MEMORY_POOL.slice(0, pairCount);
+      const cards = [...selected, ...selected].map((item, i) => ({
+        id: i,
+        ...item,
+        flipped: false,
+        matched: false,
+        isBonus: false
+      }));
+      for (let i = cards.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [cards[i], cards[j]] = [cards[j], cards[i]];
+      }
+
+      // 3x3 模式在中央加入 1 張溫和的「安心小花」休息卡，已自動翻開且不扣分
+      if (state.memoryGridSize === '3x3') {
+        cards.splice(4, 0, {
+          id: 'bonus',
+          emoji: '🌼',
+          name: '安心休息',
+          flipped: true,
+          matched: true,
+          isBonus: true
+        });
+      }
+
+      state.memoryCards = cards;
+      state.memoryFlipped = [];
+      state.memoryMatchedPairs = 0;
+      state.memoryBusy = false;
+      renderMemoryGrid();
+    }
+
+    function renderMemoryGrid() {
+      const grid = document.getElementById('memoryGrid');
+      if (state.memoryGridSize === '2x2') {
+        grid.className = 'grid grid-cols-2 gap-4 sm:gap-5 max-w-md mx-auto';
+      } else if (state.memoryGridSize === '3x3') {
+        grid.className = 'grid grid-cols-3 gap-3 sm:gap-4 max-w-lg mx-auto';
+      } else {
+        grid.className = 'grid grid-cols-4 gap-2.5 sm:gap-4 max-w-2xl mx-auto';
+      }
+      grid.innerHTML = '';
+
+      state.memoryCards.forEach((card, idx) => {
+        const wrapper = document.createElement('button');
+        wrapper.type = 'button';
+        wrapper.className = `memory-card aspect-square relative w-full ${card.flipped ? 'flipped' : ''} ${card.matched ? 'matched' : ''}`;
+        const emojiSize = state.memoryGridSize === '4x4' ? 'text-3xl sm:text-5xl' : 'text-4xl sm:text-5xl';
+        const labelSize = state.memoryGridSize === '4x4' ? 'text-xs sm:text-sm' : 'text-sm sm:text-base';
+        const backBg = card.isBonus
+          ? 'bg-warmGoldLight border-2 border-warmGold/50'
+          : (card.matched ? 'bg-sageLight border-2 border-sage' : 'bg-cream border-2 border-warmGold/40');
+        wrapper.innerHTML = `
+          <div class="memory-card-inner w-full h-full relative">
+            <div class="memory-card-front absolute inset-0 rounded-2xl sm:rounded-3xl bg-slateBlueLight border-2 border-slateBlue/25 flex items-center justify-center">
+              <span class="text-3xl sm:text-4xl text-slateBlue/70">?</span>
+            </div>
+            <div class="memory-card-back absolute inset-0 rounded-2xl sm:rounded-3xl ${backBg} flex flex-col items-center justify-center gap-1 p-1">
+              <span class="${emojiSize}">${card.emoji}</span>
+              <span class="${labelSize} font-bold text-warmCharcoal leading-tight">${card.name}</span>
+            </div>
+          </div>
+        `;
+        wrapper.onclick = () => onMemoryCardClick(idx);
+        grid.appendChild(wrapper);
+      });
+    }
+
+    function onMemoryCardClick(idx) {
+      if (state.memoryBusy) return;
+      const card = state.memoryCards[idx];
+      if (card.isBonus) {
+        setFeedback('這是您的安心休息卡，放輕鬆慢慢玩喔。', '🌼');
+        return;
+      }
+      if (card.flipped || card.matched) return;
+
+      card.flipped = true;
+      state.memoryFlipped.push(idx);
+      playGentleTone('E4');
+      renderMemoryGrid();
+
+      if (state.memoryFlipped.length === 2) {
+        const [a, b] = state.memoryFlipped;
+        if (state.memoryCards[a].name === state.memoryCards[b].name) {
+          state.memoryCards[a].matched = true;
+          state.memoryCards[b].matched = true;
+          state.memoryFlipped = [];
+          state.memoryMatchedPairs += 1;
+          playGentleTone('G4');
+          renderMemoryGrid();
+          if (state.memoryMatchedPairs === state.memoryPairCount) {
+            setFeedback('做得很好！全部都配對成功了，真是輕鬆愉快。', '🎉');
+          } else {
+            setFeedback('太棒了，這兩張是一樣的！', '😊');
+          }
+        } else {
+          state.memoryBusy = true;
+          setFeedback('這兩張不太一樣，我們再翻開其他張看看。', '🌿');
+          setTimeout(() => {
+            state.memoryCards[a].flipped = false;
+            state.memoryCards[b].flipped = false;
+            state.memoryFlipped = [];
+            state.memoryBusy = false;
+            renderMemoryGrid();
+          }, 1400);
+        }
+      }
+    }
+
+    // ==================== 4. 延遲回憶 (Delayed Recall) ====================
+    const RECALL_SETS = [
+      [
+        { emoji: '🍎', name: '蘋果', hint: '一種紅紅的、甜甜的水果' },
+        { emoji: '☂️', name: '雨傘', hint: '下雨出門時用來擋雨的物品' },
+        { emoji: '🕰️', name: '時鐘', hint: '可以看現在幾點的物品' },
+      ],
+      [
+        { emoji: '🔑', name: '鑰匙', hint: '開門會用到的金屬物品' },
+        { emoji: '🍵', name: '茶杯', hint: '裝熱茶來喝的杯子' },
+        { emoji: '📖', name: '書本', hint: '可以翻頁閱讀的東西' },
+      ]
+    ];
+    const RECALL_DISTRACTORS = [
+      { emoji: '帽子', display: '🧢', name: '帽子' },
+      { emoji: '湯匙', display: '🥄', name: '湯匙' },
+      { emoji: '眼鏡', display: '👓', name: '眼鏡' },
+      { emoji: '毛巾', display: '🧻', name: '毛巾' },
+    ];
+
+    function initRecallGame() {
+      const set = RECALL_SETS[Math.floor(Math.random() * RECALL_SETS.length)];
+      state.recallSet = set;
+      state.recallSelected = new Set();
+
+      const distractors = RECALL_DISTRACTORS.slice(0, 3).map(d => ({ emoji: d.display, name: d.name }));
+      const options = [...set.map(x => ({ emoji: x.emoji, name: x.name })), ...distractors];
+      for (let i = options.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [options[i], options[j]] = [options[j], options[i]];
+      }
+      state.recallOptions = options;
+
+      // 顯示步驟 1
+      document.getElementById('recallStep1').classList.remove('hidden');
+      document.getElementById('recallStep2').classList.add('hidden');
+      document.getElementById('recallStep3').classList.add('hidden');
+      document.getElementById('recallHintBox').classList.add('hidden');
+
+      const display = document.getElementById('recallItemsDisplay');
+      display.innerHTML = set.map(item => `
+        <div class="bg-cream border border-borderSoft rounded-3xl p-6 flex flex-col items-center justify-center gap-2">
+          <span class="text-6xl">${item.emoji}</span>
+          <span class="text-2xl font-bold text-warmCharcoal">${item.name}</span>
+        </div>
+      `).join('');
+
+      setFeedback('我們先一起慢慢看看這三個熟悉的物品。', '🌿');
+    }
+
+    function goToRecallStep2() {
+      document.getElementById('recallStep1').classList.add('hidden');
+      document.getElementById('recallStep2').classList.remove('hidden');
+      setFeedback('放輕鬆，跟著呼吸圓圈一起慢慢深呼吸。', '🍃');
+      playGentleTone('D4');
+    }
+
+    function goToRecallStep3() {
+      document.getElementById('recallStep2').classList.add('hidden');
+      document.getElementById('recallStep3').classList.remove('hidden');
+      renderRecallChoices();
+      setFeedback('不急著想，隨時都可以按提示喔。', '😊');
+      playGentleTone('E4');
+    }
+
+    function renderRecallChoices() {
+      const targetNames = new Set(state.recallSet.map(x => x.name));
+      const grid = document.getElementById('recallChoicesGrid');
+      grid.innerHTML = '';
+      state.recallOptions.forEach(opt => {
+        const isSelected = state.recallSelected.has(opt.name);
+        const isTarget = targetNames.has(opt.name);
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        let classes = 'rounded-3xl p-5 border flex flex-col items-center justify-center gap-2 gentle-transition ';
+        if (isSelected && isTarget) {
+          classes += 'bg-sageLight border-2 border-sage';
+        } else {
+          classes += 'bg-cream border-borderSoft hover:bg-surfaceSoft';
+        }
+        btn.className = classes;
+        btn.innerHTML = `<span class="text-5xl">${opt.emoji}</span><span class="text-xl font-bold text-warmCharcoal">${opt.name}</span>`;
+        btn.onclick = () => {
+          if (isTarget) {
+            state.recallSelected.add(opt.name);
+            playGentleTone('G4');
+            renderRecallChoices();
+            const remaining = state.recallSet.length - state.recallSelected.size;
+            if (remaining === 0) {
+              setFeedback('做得很好！您把三個物品都想起來了！', '🌟');
+            } else {
+              setFeedback(`記起來了！還有 ${remaining} 個物品，我們慢慢想。`, '😊');
+            }
+          } else {
+            setFeedback('沒關係，這個不是剛剛的，我們再看看其他圖案喔。', '🌼');
+          }
+        };
+        grid.appendChild(btn);
+      });
+    }
+
+    function showRecallHint() {
+      const missing = state.recallSet.find(x => !state.recallSelected.has(x.name));
+      const box = document.getElementById('recallHintBox');
+      box.classList.remove('hidden');
+      if (missing) {
+        box.textContent = `小提示：其中一個物品是「${missing.hint}」。`;
+      } else {
+        box.textContent = '三個物品都已經找出來囉！';
+      }
+    }
+
+    function revealRecallAnswers() {
+      state.recallSet.forEach(x => state.recallSelected.add(x.name));
+      renderRecallChoices();
+      setFeedback('答案都亮起來了，一起再看看這三個物品吧。', '🌿');
+    }
+
+    // ==================== 5. 數字廣度 (Digit Span) ====================
+    function setDigitLength(len) {
+      state.digitLength = len;
+      [2, 3, 4, 5].forEach(n => {
+        const btn = document.getElementById(`digitLen${n}`);
+        btn.className = n === len
+          ? 'tap-target px-4 py-2 rounded-xl border border-sage bg-sage text-white font-bold text-base gentle-transition'
+          : 'tap-target px-4 py-2 rounded-xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition';
+      });
+      startNewDigitSequence();
+    }
+
+    function startNewDigitSequence() {
+      clearTimeout(state.digitPlayTimer);
+      const seq = [];
+      for (let i = 0; i < state.digitLength; i++) {
+        seq.push(Math.floor(Math.random() * 9) + 1);
+      }
+      state.digitSequence = seq;
+      state.digitUserInput = [];
+      renderDigitUserInput();
+      replayDigitSequence();
+    }
+
+    function replayDigitSequence() {
+      if (state.digitSequence.length === 0) {
+        startNewDigitSequence();
+        return;
+      }
+      clearTimeout(state.digitPlayTimer);
+      state.isPlayingDigits = true;
+      const box = document.getElementById('digitDisplayBox');
+      const status = document.getElementById('digitStatusText');
+      status.textContent = '請看著螢幕，我們一次顯示一個數字…';
+      box.textContent = '•';
+
+      let i = 0;
+      function showNext() {
+        if (i < state.digitSequence.length) {
+          box.textContent = state.digitSequence[i];
+          playGentleTone('E4');
+          i++;
+          state.digitPlayTimer = setTimeout(() => {
+            box.textContent = ' ';
+            state.digitPlayTimer = setTimeout(showNext, 450);
+          }, 3000);
+        } else {
+          state.isPlayingDigits = false;
+          box.textContent = '?';
+          status.textContent = '現在請照順序輕點下方的數字鍵盤';
+        }
+      }
+      state.digitPlayTimer = setTimeout(showNext, 600);
+    }
+
+    function pressDigitKey(num) {
+      if (state.isPlayingDigits) return;
+      if (state.digitUserInput.length >= state.digitLength) return;
+      state.digitUserInput.push(num);
+      playGentleTone('C4');
+      renderDigitUserInput();
+    }
+
+    function clearDigitInput() {
+      state.digitUserInput = [];
+      renderDigitUserInput();
+      setFeedback('已幫您清除，可以慢慢重新點選。', '🌿');
+    }
+
+    function renderDigitUserInput() {
+      const el = document.getElementById('digitUserInputDisplay');
+      if (state.digitUserInput.length === 0) {
+        el.innerHTML = '<span class="text-warmMuted/60 text-lg font-normal">尚未輸入</span>';
+        return;
+      }
+      el.innerHTML = state.digitUserInput
+        .map(n => `<span class="inline-flex w-12 h-12 rounded-2xl bg-sageLight border border-sage/30 items-center justify-center">${n}</span>`)
+        .join('');
+    }
+
+    function checkDigitInput() {
+      if (state.digitUserInput.length === 0) {
+        setFeedback('可以先按「重新播放」看看數字喔。', '😊');
+        return;
+      }
+      const correct = state.digitSequence.join('');
+      const entered = state.digitUserInput.join('');
+      if (entered === correct) {
+        setFeedback('做得很好！順序完全一樣。', '🌟');
+        playGentleTone('G4');
+      } else {
+        setFeedback(`沒關係，我們再看看一次：正確順序是 ${state.digitSequence.join('、')}。`, '😊');
+      }
+    }
+
+    // ==================== 照顧者設定 Modal ====================
+    function openSettingsModal() {
+      document.getElementById('locationInput').value = state.location;
+      document.getElementById('weatherSelect').value = state.weather;
+      document.getElementById('tempInput').value = state.temp;
+      document.getElementById('settingsModal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settingsModal').classList.add('hidden');
+    }
+
+    function quickSetLocation(loc) {
+      document.getElementById('locationInput').value = loc;
+    }
+
+    function setFontSize(size) {
+      state.fontSize = size;
+      document.body.classList.remove('text-size-standard', 'text-size-large');
+      document.body.classList.add(`text-size-${size}`);
+      document.getElementById('fontBtnStandard').className = size === 'standard'
+        ? 'tap-target rounded-2xl border border-sage bg-sage text-white font-bold text-base gentle-transition'
+        : 'tap-target rounded-2xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition';
+      document.getElementById('fontBtnLarge').className = size === 'large'
+        ? 'tap-target rounded-2xl border border-sage bg-sage text-white font-bold text-base gentle-transition'
+        : 'tap-target rounded-2xl border border-borderSoft bg-surfaceSoft text-warmCharcoal font-bold text-base gentle-transition';
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      const btn = document.getElementById('soundToggleBtn');
+      if (state.soundEnabled) {
+        btn.textContent = '已開啟';
+        btn.className = 'tap-target px-5 py-2 rounded-xl font-bold text-base bg-sage text-white border border-sage gentle-transition';
+        playGentleTone('C4');
+      } else {
+        btn.textContent = '已關閉';
+        btn.className = 'tap-target px-5 py-2 rounded-xl font-bold text-base bg-surfaceSoft border border-borderSoft text-warmMuted gentle-transition';
+      }
+    }
+
+    function saveSettings() {
+      const loc = document.getElementById('locationInput').value.trim();
+      state.location = loc || '家中客廳';
+      document.getElementById('locationDisplay').textContent = state.location;
+
+      const tempVal = parseInt(document.getElementById('tempInput').value, 10);
+      if (!isNaN(tempVal)) {
+        state.temp = tempVal;
+        document.getElementById('tempDisplay').textContent = `${state.temp}°C`;
+      }
+
+      setWeather(document.getElementById('weatherSelect').value);
+      closeSettingsModal();
+    }
+
+    // 綁定頂部設定按鈕
+    document.getElementById('openSettingsBtn').addEventListener('click', openSettingsModal);
+
+    // 頁面初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      if (typeof lucide !== 'undefined') lucide.createIcons();
+      updateClockAndDate();
+      setInterval(updateClockAndDate, 30000);
+      renderAttentionStage();
+      initScanningGame();
+      initMemoryGame();
+      initRecallGame();
+    });
+  </script>
+</body>
+</html>
